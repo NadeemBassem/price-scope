@@ -1,0 +1,16 @@
+{
+  "travel_umrah": {
+    "label": "سفر وعمرة (مصر)",
+    "tokens": ["عمرة", "umrah", "حج", "hajj", "باقة", "باقات", "برنامج", "package", "رحلات", "tours"],
+    "seeds": [
+      "https://omrety.com/",
+      "https://belquistour.com/",
+      "https://mashrektours.com/",
+      "https://4safar.com/ar",
+      "https://www.memphistours.com/",
+      "https://www.travcotravel.com/",
+      "https://www.blueskytravel.com.eg/"
+    ]
+  },
+  "generic": {"label": "عام", "tokens": [], "seeds": []}
+}

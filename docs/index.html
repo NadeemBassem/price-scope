@@ -1,0 +1,173 @@
+<!doctype html>
+<html lang="ar" dir="rtl"><head><meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1">
+<title>PriceScope — تقارير الطلب والأسعار</title>
+<style>
+:root{--brand:#0f766e;--ink:#0f172a;--muted:#64748b;--line:#e2e8f0}
+*{box-sizing:border-box}
+body{margin:0;font-family:"Segoe UI",Tahoma,Arial,sans-serif;background:#f8fafc;color:var(--ink);line-height:1.7}
+header{background:var(--brand);color:#fff;padding:26px 0}
+.wrap{max-width:900px;margin:0 auto;padding:0 18px}
+header h1{margin:0 0 4px;font-size:24px}
+header p{margin:0;opacity:.92;font-size:14px}
+.card{background:#fff;border:1px solid var(--line);border-radius:14px;padding:20px 22px;margin:18px 0}
+label{display:block;font-size:13px;color:var(--muted);margin:12px 0 5px}
+input,select,textarea{width:100%;padding:10px 12px;border:1px solid var(--line);border-radius:9px;font:inherit;background:#fff}
+textarea{min-height:64px}
+.row{display:grid;grid-template-columns:1fr 1fr;gap:14px}
+button{background:var(--brand);color:#fff;border:0;border-radius:9px;padding:12px 22px;font:inherit;font-weight:600;cursor:pointer;margin-top:16px}
+button.ghost{background:#fff;color:var(--brand);border:1px solid var(--brand);margin-inline-start:8px}
+button:disabled{opacity:.55;cursor:progress}
+.note{font-size:13px;color:var(--muted)}
+.note b{color:#b45309}
+table{width:100%;border-collapse:collapse;font-size:14px}
+th{text-align:right;font-size:12px;color:var(--muted);padding:8px 6px;border-bottom:1px solid var(--line)}
+td{padding:9px 6px;border-bottom:1px solid #f1f5f9}
+a{color:var(--brand);text-decoration:none}a:hover{text-decoration:underline}
+.status{margin-top:12px;font-size:14px;padding:10px 12px;border-radius:9px;background:#f1f5f9;display:none}
+.status.on{display:block}
+details{margin-top:14px}summary{cursor:pointer;font-size:13px;color:var(--muted)}
+.pill{font-size:12px;background:#ecfdf5;color:#065f46;border-radius:99px;padding:2px 9px}
+</style></head><body>
+<header><div class="wrap">
+  <h1>PriceScope — تقارير الطلب والأسعار</h1>
+  <p>اكتب المجال والكلمات، والتقرير يتجهّز ويظهر هنا.</p>
+</div></header>
+<div class="wrap">
+
+<div class="card">
+  <h2 style="margin:0 0 6px;font-size:17px">تقرير جديد</h2>
+  <p class="note">التقرير = سؤال واحد عن نطاق واحد: مجال/منتج + منطقة.</p>
+  <form id="f">
+    <label>المجال / المنتج</label>
+    <input id="domain" required placeholder="مثال: باقات العمرة">
+    <label>كلمات مفتاحية (مفصولة بفاصلة)</label>
+    <input id="keywords" placeholder="عمرة, سياحة">
+    <div class="row">
+      <div><label>النطاق</label>
+        <select id="scope"><option value="country">دولة</option><option value="global">عام (كل الدول)</option></select></div>
+      <div><label>الدولة</label>
+        <select id="country"><option value="eg">مصر</option><option value="sa">السعودية</option>
+        <option value="ae">الإمارات</option><option value="kw">الكويت</option><option value="qa">قطر</option></select></div>
+    </div>
+    <details><summary>مصادر إضافية (اختياري)</summary>
+      <label>روابط مواقع مفصولة بفاصلة — لو فاضية، بنستخدم القايمة الافتراضية المسموح لها</label>
+      <textarea id="sources" placeholder="https://example.com/"></textarea>
+    </details>
+    <button type="submit" id="go">شغّل التقرير</button>
+    <button type="button" class="ghost" id="manual">تشغيل يدوي على GitHub</button>
+  </form>
+  <div class="status" id="st"></div>
+  <p class="note" style="margin-top:14px">
+    <b>بصراحة:</b> التقرير بيغطي المواقع اللي بتسمح بالسكرابينج بس (بنحترم robots.txt).
+    التشغيل ممكن ياخد دقيقة أو اتنين، والصفحة دي هتتحدّث لما يخلص.
+  </p>
+</div>
+
+<div class="card">
+  <h2 style="margin:0 0 10px;font-size:17px">التقارير</h2>
+  <table><thead><tr><th>المجال</th><th>النطاق</th><th>أسعار</th><th>مواقع</th><th>التاريخ</th><th></th></tr></thead>
+  <tbody id="rows"><tr><td colspan="6" class="note">بيتم التحميل…</td></tr></tbody></table>
+</div>
+
+<div class="card">
+  <details>
+    <summary>إعدادات التشغيل (توكن GitHub)</summary>
+    <p class="note">الزرار محتاج توكن GitHub من حسابك، بيتحفظ في المتصفح بس (localStorage) ومش بيتبعت لأي حد.
+    التوكن محتاج صلاحية <code>Actions: write</code> و<code>Contents: read</code> على الريبو ده.</p>
+    <label>الريبو (owner/name)</label><input id="repo" placeholder="NadeemBassem/price-scope">
+    <label>التوكن</label><input id="token" type="password" placeholder="github_pat_...">
+    <button type="button" id="save" class="ghost">حفظ في المتصفح</button>
+  </details>
+</div>
+
+<p class="note">كل الأسعار منشورة على المواقع وقت التشغيل، ومش عروض حية مضمونة. التقرير بيوضّح مصادره وحدوده.</p>
+</div>
+<script>
+const LS = {repo:'ps_repo', token:'ps_token'};
+const $ = id => document.getElementById(id);
+const repo = () => localStorage.getItem(LS.repo) || 'NadeemBassem/price-scope';
+const token = () => localStorage.getItem(LS.token) || '';
+$('repo').value = localStorage.getItem(LS.repo) || '';
+$('token').value = localStorage.getItem(LS.token) || '';
+$('save').onclick = () => {
+  localStorage.setItem(LS.repo, $('repo').value.trim());
+  localStorage.setItem(LS.token, $('token').value.trim());
+  show('تم الحفظ في المتصفح.');
+};
+
+function show(msg, on=true){ const s=$('st'); s.textContent=msg; s.classList.toggle('on', on); }
+function api(path, opts={}){
+  return fetch('https://api.github.com' + path, {
+    ...opts,
+    headers:{'Accept':'application/vnd.github+json','Authorization':'Bearer '+token(), ...(opts.headers||{})}
+  });
+}
+$('manual').onclick = () => window.open(`https://github.com/${repo()}/actions/workflows/report.yml`, '_blank');
+
+$('f').onsubmit = async (e) => {
+  e.preventDefault();
+  const inputs = {
+    domain: $('domain').value.trim(),
+    keywords: $('keywords').value.trim(),
+    scope: $('scope').value,
+    country: $('country').value,
+    sources: $('sources').value.trim()
+  };
+  if (!inputs.domain) return;
+  if (!token()) { show('محتاج تحفظ توكن GitHub في الإعدادات تحت الأول، أو استخدم «تشغيل يدوي».'); return; }
+  $('go').disabled = true;
+  show('بنبعت الطلب لـ GitHub Actions…');
+  const before = Date.now();
+  const r = await api(`/repos/${repo()}/actions/workflows/report.yml/dispatches`, {
+    method:'POST', body: JSON.stringify({ref:'main', inputs})
+  });
+  if (r.status !== 204) {
+    const t = await r.text();
+    show('فشل التشغيل (' + r.status + '): ' + t.slice(0,180));
+    $('go').disabled = false; return;
+  }
+  show('التشغيل بدأ. بنستنى النتيجة (دقيقة أو اتنين)…');
+  poll(before);
+};
+
+async function poll(startedAt){
+  for (let i=0;i<40;i++){
+    await new Promise(r=>setTimeout(r,6000));
+    const r = await api(`/repos/${repo()}/actions/runs?per_page=5`);
+    if (!r.ok) { show('مش قادر أتابع حالة التشغيل. تقدر تشوفه من صفحة Actions.'); $('go').disabled=false; return; }
+    const j = await r.json();
+    const run = (j.workflow_runs||[]).find(x => x.workflow_id && new Date(x.created_at).getTime() >= startedAt-120000);
+    if (run){
+      if (run.status === 'completed'){
+        show(run.conclusion === 'success' ? 'خلص التقرير، بيتنشر على الصفحة…' : 'التشغيل خلص بـ ' + run.conclusion + '. شوف اللوج على GitHub.');
+        $('go').disabled = false;
+        setTimeout(loadReports, 12000);
+        return;
+      }
+      show('جاري التشغيل… (' + run.status + ')');
+    }
+  }
+  show('خد وقت أطول من المتوقع — التقرير هيظهر هنا أول ما يخلص.');
+  $('go').disabled = false;
+  loadReports();
+}
+
+async function loadReports(){
+  try {
+    const r = await fetch('reports/index.json?ts=' + Date.now());
+    if (!r.ok) throw 0;
+    const rows = await r.json();
+    if (!rows.length) { $('rows').innerHTML = '<tr><td colspan="6" class="note">مفيش تقارير لسه — شغّل أول واحد.</td></tr>'; return; }
+    $('rows').innerHTML = rows.map(x => `<tr>
+      <td>${x.domain}</td>
+      <td>${x.scope === 'global' ? 'عام' : (x.country||'').toUpperCase()}</td>
+      <td>${x.offers||0}</td><td>${x.sources||0}</td>
+      <td class="note">${x.created_at||''}</td>
+      <td><a href="${x.url}">افتح</a></td></tr>`).join('');
+  } catch(e) {
+    $('rows').innerHTML = '<tr><td colspan="6" class="note">مفيش تقارير منشورة بعد.</td></tr>';
+  }
+}
+loadReports();
+</script></body></html>
