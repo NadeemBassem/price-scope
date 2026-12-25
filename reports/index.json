@@ -1,5 +1,18 @@
 [
  {
+  "id": "report-20261225-1550",
+  "domain": "باقات العمرة",
+  "scope": "country",
+  "country": "eg",
+  "created_at": "2026-12-25 15:50 UTC",
+  "offers": 69,
+  "sources": 5,
+  "currency": "EGP",
+  "min": 33000.0,
+  "max": 85125.0,
+  "url": "reports/report-20261225-1550.html"
+ },
+ {
   "id": "report-20261225-1529",
   "domain": "باقات العمرة",
   "scope": "country",
