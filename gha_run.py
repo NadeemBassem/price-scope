@@ -6,8 +6,9 @@ from datetime import datetime, timezone
 from core import engine, report
 
 def slugify(s):
-    s = re.sub(r"[^\w\u0600-\u06FF]+", "-", s or "report").strip("-")
-    return s[:40] or "report"
+    """ASCII-only slug: Arabic titles would otherwise produce unsafe URLs."""
+    s = re.sub(r"[^a-zA-Z0-9]+", "-", (s or "")).strip("-").lower()
+    return s[:32] or "report"
 
 def main():
     ap = argparse.ArgumentParser()

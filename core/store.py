@@ -137,3 +137,57 @@ def all_reports(limit=100):
     with conn() as c:
         return c.execute("SELECT r.*, cl.name AS client_name FROM reports r LEFT JOIN clients cl ON cl.id=r.client_id "
                          "ORDER BY r.created_at DESC LIMIT ?", (limit,)).fetchall()
+
+# ---------- extended (manual) reports ---------------------------------------
+EXT_SCHEMA = """
+CREATE TABLE IF NOT EXISTS extended_requests(
+  id INTEGER PRIMARY KEY AUTOINCREMENT,
+  client_id INTEGER NOT NULL, user_id INTEGER,
+  domain TEXT, keywords TEXT, scope TEXT, country TEXT, note TEXT,
+  status TEXT DEFAULT 'requested',   -- requested | working | ready
+  price_note TEXT, file_name TEXT, file_path TEXT,
+  created_at TEXT DEFAULT CURRENT_TIMESTAMP, updated_at TEXT DEFAULT CURRENT_TIMESTAMP);
+"""
+
+def _ext_init(c):
+    c.executescript(EXT_SCHEMA)
+
+def create_ext_request(client_id, user_id, domain, keywords, scope, country, note, price_note=""):
+    with conn() as c:
+        _ext_init(c)
+        cur = c.execute("INSERT INTO extended_requests(client_id,user_id,domain,keywords,scope,country,note,price_note) "
+                        "VALUES(?,?,?,?,?,?,?,?)",
+                        (client_id, user_id, domain, json.dumps(keywords, ensure_ascii=False),
+                         scope, country, note, price_note))
+        return cur.lastrowid
+
+def list_ext_requests(client_id=None, limit=100):
+    with conn() as c:
+        _ext_init(c)
+        if client_id:
+            return c.execute("SELECT * FROM extended_requests WHERE client_id=? ORDER BY id DESC LIMIT ?",
+                             (client_id, limit)).fetchall()
+        return c.execute("SELECT e.*, cl.name AS client_name FROM extended_requests e "
+                         "LEFT JOIN clients cl ON cl.id=e.client_id ORDER BY e.id DESC LIMIT ?",
+                         (limit,)).fetchall()
+
+def get_ext_request(rid):
+    with conn() as c:
+        _ext_init(c)
+        return c.execute("SELECT e.*, cl.name AS client_name FROM extended_requests e "
+                         "LEFT JOIN clients cl ON cl.id=e.client_id WHERE e.id=?", (rid,)).fetchone()
+
+def update_ext_request(rid, **kw):
+    if not kw:
+        return
+    kw["updated_at"] = "CURRENT_TIMESTAMP"
+    sets = ", ".join(f"{k}={v}" if k == "updated_at" else f"{k}=?" for k, v in kw.items())
+    vals = [v for k, v in kw.items() if k != "updated_at"]
+    with conn() as c:
+        _ext_init(c)
+        c.execute(f"UPDATE extended_requests SET {sets} WHERE id=?", vals + [rid])
+
+def ext_new_count():
+    with conn() as c:
+        _ext_init(c)
+        return c.execute("SELECT COUNT(*) FROM extended_requests WHERE status='requested'").fetchone()[0]

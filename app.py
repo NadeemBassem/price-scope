@@ -48,6 +48,18 @@ td{{padding:9px 6px;border-bottom:1px solid #f1f5f9}}
 .pill.err{{background:#fee2e2;color:#991b1b}}
 </style></head><body>{nav}<div class="wrap">{body}</div></body></html>"""
 
+PRICING_HTML = """
+<div class="card">
+  <h2>الباقات</h2>
+  <table>
+    <tr><th></th><th>الأساسي (تلقائي)</th><th>الموسّع (يدوي)</th></tr>
+    <tr><td>الوقت</td><td>تقرير في دقيقة</td><td>أغنى وبياخد لحد ٢٤ ساعة</td></tr>
+    <tr><td>التغطية</td><td>المواقع اللي بتسمح بالسكرابينج</td>
+        <td>مواقع أكتر مش متاحة في التقرير الأساسي، ومصادر إضافية بيتجمع منها بنفس الطريقة</td></tr>
+    <tr><td>السعر</td><td>ضمن الاشتراك الشهري</td><td>منفصل عن الاشتراك</td></tr>
+  </table>
+</div>"""
+
 def scope_label(scope, country):
     return {"global": "عام (كل الدول)", "country": f"دولة: {country.upper()}",
             "region": "منطقة محددة"}.get(scope, scope)
@@ -141,6 +153,8 @@ class H(BaseHTTPRequestHandler):
                 return self._send(200, json.dumps({"status": r["status"], "stage": r["stage"],
                                                    "pct": r["pct"], "offers": r["offers"]},
                                                   ensure_ascii=False), "application/json")
+            if p.startswith("/ext/") and p.endswith("/file"):
+                return self.ext_file(p.split("/")[2])
             if p == "/admin":
                 return self.admin(q)
             return self._send(404, page("مش موجود", "<div class='card'>الصفحة مش موجودة</div>"))
@@ -150,6 +164,12 @@ class H(BaseHTTPRequestHandler):
 
     def do_POST(self):
         u = urlparse(self.path)
+        if u.path == "/admin/ext/upload" and "multipart/form-data" in self.headers.get("Content-Type", ""):
+            try:
+                return self.admin_ext_upload()
+            except Exception as e:
+                traceback.print_exc()
+                return self._send(500, str(e))
         n = int(self.headers.get("Content-Length") or 0)
         form = parse_qs(self.rfile.read(n).decode("utf-8"))
         f = {k: v[0] for k, v in form.items()}
@@ -170,6 +190,30 @@ class H(BaseHTTPRequestHandler):
                                       kws, f.get("scope", "country"), f.get("country", "eg"))
             threading.Thread(target=run_job, args=(rid,), daemon=True).start()
             return self._redirect(f"/r/{rid}")
+        if u.path == "/ext/request":
+            kws = [k.strip() for k in (f.get("keywords") or "").replace("،", ",").split(",") if k.strip()]
+            rid = store.create_ext_request(user["client_id"], user["id"], f.get("domain", "").strip(),
+                                           kws, f.get("scope", "country"), f.get("country", "eg"),
+                                           f.get("note", ""))
+            store.log_usage(user["client_id"], f"ext:{rid}", "ext_request", 1)
+            return self._redirect("/app")
+        if u.path == "/admin/ext/upload":
+            tok = f.get("token", "")
+            if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
+                return self._send(403, "forbidden")
+            return self.admin_ext_upload()
+        if u.path == "/admin/ext/update":
+            tok = f.get("token", "")
+            if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
+                return self._send(403, "forbidden")
+            rid = int(f.get("id", "0") or 0)
+            kw = {}
+            if f.get("status"):
+                kw["status"] = f["status"]
+            if "price_note" in f:
+                kw["price_note"] = f["price_note"]
+            store.update_ext_request(rid, **kw)
+            return self._redirect(f"/admin?token={quote(tok)}")
         if u.path == "/admin/client":
             tok = f.get("token", "")
             if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
@@ -189,6 +233,22 @@ class H(BaseHTTPRequestHandler):
         searches = store.searches_this_month(user["client_id"])
         quota = user["report_quota"]
         pct = min(100, int(100 * used / max(1, quota)))
+        ext_rows = ""
+        ext_list = store.list_ext_requests(user["client_id"])
+        if ext_list:
+            STATUS = {"requested": "مطلوب", "working": "شغال", "ready": "جاهز"}
+            PILL = {"requested": "", "working": "run", "ready": "ok"}
+            parts = []
+            for e in ext_list:
+                link = ""
+                if e["status"] == "ready":
+                    link = "<a href='/ext/%d/file'>تحميل التقرير</a>" % e["id"]
+                parts.append(
+                    "<tr><td>%s</td><td><span class='pill %s'>%s</span></td><td class='muted'>%s</td><td>%s</td></tr>"
+                    % (e["domain"], PILL.get(e["status"], ""), STATUS.get(e["status"], e["status"]),
+                       e["created_at"], link))
+            ext_rows = ("<table><thead><tr><th>المجال</th><th>الحالة</th><th>اتطلب</th><th></th></tr></thead><tbody>"
+                        + "".join(parts) + "</tbody></table>")
         rows = "".join(
             f"<tr><td>{r['domain']}</td><td>{scope_label(r['scope'], r['country'])}</td>"
             f"<td><span class='pill {'ok' if r['status']=='done' else ('err' if r['status']=='error' else 'run')}'>{r['status']}</span></td>"
@@ -218,6 +278,21 @@ class H(BaseHTTPRequestHandler):
   <h2>استخدامك الشهر ده</h2>
   <p class="muted">{used} من {quota} تقارير · {searches} عملية بحث</p>
   <div class="meter"><i style="width:{pct}%"></i></div>
+</div>
+{PRICING_HTML}
+<div class="card">
+  <h2>اطلب تقرير موسّع</h2>
+  <p class="muted">التقرير الموسّع بيغطي مواقع أكتر مش متاحة في التقرير الأساسي، ومصادر إضافية بيتجمع منها بنفس الطريقة. بياخد لحد ٢٤ ساعة، وسعره منفصل عن الاشتراك.</p>
+  <form method="post" action="/ext/request">
+    <label>المجال / المنتج</label><input name="domain" required>
+    <div class="row"><div><label>كلمات مفتاحية</label><input name="keywords"></div>
+      <div><label>ملاحظات (اختياري)</label><input name="note"></div></div>
+    <div class="row"><div><label>النطاق</label>
+      <select name="scope"><option value="country">دولة</option><option value="global">عام</option></select></div>
+      <div><label>الدولة</label><select name="country"><option value="eg">مصر</option><option value="sa">السعودية</option><option value="ae">الإمارات</option></select></div></div>
+    <button>اطلب تقرير موسّع</button>
+  </form>
+  {ext_rows}
 </div>
 <div class="card">
   <h2>تقاريرك</h2>
@@ -266,10 +341,29 @@ setTimeout(tick, 1500);
             f"<td>{c['reports_month']}/{c['report_quota']}</td><td>{c['searches_month']}</td>"
             f"<td>{c['reports_total']}</td><td>{'نشط' if c['active'] else 'موقوف'}</td></tr>"
             for c in store.client_summary())
+        ext = store.list_ext_requests()
+        badge = f"({store.ext_new_count()} جديد)" if store.ext_new_count() else ""
+        ext_rows = "".join(
+            f"<tr><td>{e['id']}</td><td>{e['client_name'] or '-'}</td><td>{e['domain']}<br><span class='muted'>{e['keywords']}</span></td>"
+            f"<td><form method='post' action='/admin/ext/update' style='display:flex;gap:6px;align-items:center'>"
+            f"<input type='hidden' name='token' value='{tok}'><input type='hidden' name='id' value='{e['id']}'>"
+            f"<select name='status'><option value='requested'{' selected' if e['status']=='requested' else ''}>مطلوب</option>"
+            f"<option value='working'{' selected' if e['status']=='working' else ''}>شغال</option>"
+            f"<option value='ready'{' selected' if e['status']=='ready' else ''}>جاهز</option></select>"
+            f"<input name='price_note' value='{e['price_note'] or ''}' placeholder='السعر' style='width:90px'>"
+            f"<button style='margin:0;padding:6px 10px'>حفظ</button></form></td>"
+            f"<td><form method='post' action='/admin/ext/upload' enctype='multipart/form-data'>"
+            f"<input type='hidden' name='token' value='{tok}'><input type='hidden' name='id' value='{e['id']}'>"
+            f"<input type='file' name='file'><button style='margin:0;padding:6px 10px'>رفع</button></form>"
+            f"{('<div class=muted>' + (e['file_name'] or '') + '</div>') if e['file_name'] else ''}</td></tr>"
+            for e in ext) or "<tr><td colspan='6' class='muted'>مفيش طلبات.</td></tr>"
         body = f"""
 <div class="card"><h1>إدارة العملاء</h1>
 <table><thead><tr><th>#</th><th>العميل</th><th>الإيميل</th><th>الباقة</th><th>تقارير/الحد</th><th>بحوث الشهر</th><th>إجمالي التقارير</th><th>الحالة</th></tr></thead>
 <tbody>{rows or '<tr><td colspan="8" class="muted">مفيش عملاء.</td></tr>'}</tbody></table></div>
+<div class="card"><h2>طلبات التقارير الموسّعة {badge}</h2>
+<table><thead><tr><th>#</th><th>العميل</th><th>المجال</th><th>الحالة</th><th>السعر (حقل حر)</th><th>الملف</th></tr></thead>
+<tbody>{ext_rows}</tbody></table></div>
 <div class="card"><h2>عميل جديد</h2>
 <form method="post" action="/admin/client">
 <input type="hidden" name="token" value="{tok}">
@@ -281,6 +375,40 @@ setTimeout(tick, 1500);
 <div><label>حد التقارير شهريًا</label><input name="quota" type="number" value="5"></div></div>
 <button>إضافة</button></form></div>"""
         return self._send(200, page("إدارة العملاء", body))
+
+    def ext_file(self, rid):
+        user = self._user()
+        if not user:
+            return self._redirect("/login")
+        e = store.get_ext_request(int(rid or 0))
+        if not e or e["client_id"] != user["client_id"] or e["status"] != "ready" or not e["file_path"]:
+            return self._send(404, page("مش موجود", "<div class='card'>الملف مش جاهز.</div>", user))
+        try:
+            data = open(e["file_path"], "rb").read()
+        except OSError:
+            return self._send(404, "missing")
+        ctype = "application/pdf" if e["file_name"].lower().endswith(".pdf") else "text/html; charset=utf-8"
+        return self._send(200, data, ctype, {"Content-Disposition": f'inline; filename="{e["file_name"]}"'})
+
+    def admin_ext_upload(self):
+        import cgi
+        ctype = self.headers.get("Content-Type", "")
+        fs = cgi.FieldStorage(fp=self.rfile, headers=self.headers, environ={"REQUEST_METHOD": "POST",
+                                                                           "CONTENT_TYPE": ctype})
+        tok = fs.getvalue("token")
+        if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
+            return self._send(403, "forbidden")
+        rid = int(fs.getvalue("id") or 0)
+        item = fs["file"] if "file" in fs else None
+        if item is None or not getattr(item, "filename", ""):
+            return self._redirect(f"/admin?token={quote(tok)}")
+        os.makedirs(os.path.join(RUNS, "ext"), exist_ok=True)
+        name = os.path.basename(item.filename)
+        path = os.path.join(RUNS, "ext", f"{rid}-{name}")
+        with open(path, "wb") as fh:
+            fh.write(item.file.read())
+        store.update_ext_request(rid, status="ready", file_name=name, file_path=path)
+        return self._redirect(f"/admin?token={quote(tok)}")
 
     def log_message(self, *a):
         pass
