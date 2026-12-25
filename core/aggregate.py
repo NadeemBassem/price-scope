@@ -90,6 +90,31 @@ def build(pages, query_plan):
         keep = [o for _, o in scored]
     offers = keep
 
+    # --- outlier screen: an offer far outside its currency's interquartile band is
+    # usually a different product (a visa fee, a whole-apartment price, a typo).
+    outliers = []
+    by_cur_all = defaultdict(list)
+    for o in offers:
+        by_cur_all[o["currency"]].append(o["price"])
+    keep_set = set()
+    for cur, prices in by_cur_all.items():
+        ps = sorted(prices)
+        if len(ps) >= 8:
+            q1 = ps[len(ps) // 4]
+            q3 = ps[(3 * len(ps)) // 4]
+            iqr = q3 - q1
+            lo, hi = q1 - 1.5 * iqr, q3 + 1.5 * iqr
+        else:
+            lo, hi = min(ps), max(ps)
+        for o in offers:
+            if o["currency"] != cur:
+                continue
+            if lo <= o["price"] <= hi:
+                keep_set.add(id(o))
+            else:
+                outliers.append(o)
+    offers = [o for o in offers if id(o) in keep_set]
+
     by_cur = defaultdict(list)
     for o in offers:
         by_cur[o["currency"]].append(o["price"])
@@ -139,6 +164,9 @@ def build(pages, query_plan):
         "offers": [{k: o[k] for k in ("name", "price", "currency", "url", "domain", "raw",
                                       "nights", "stars", "room") if k in o} for o in offers],
         "offer_count": len(offers),
+        "outliers": [{"name": (o.get("name") or "")[:80], "price": o["price"],
+                      "currency": o["currency"], "url": o["url"]} for o in outliers][:10],
+        "outliers_removed": len(outliers),
         "currency_main": main_cur,
         "searches_used": len(query_plan["queries"]),
     }

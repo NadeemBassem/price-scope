@@ -178,6 +178,7 @@ footer{{text-align:center;font-size:12px;color:var(--muted);margin-top:26px}}
     <li>عدد الصفحات اللي اتقرأت: {meta.get('pages_requested',0)} · صفحات فيها أسعار: {meta.get('pages_with_prices',0)}.</li>
     <li>مزوّد البحث المستخدم: {esc(meta.get('log',{}).get('search_provider') or 'سكرابينج مباشر للمصادر (بدون مزوّد مدفوع)')}.</li>
     <li>عمليات البحث المستهلكة في التقرير ده: {result.get('searches_used',0)}.</li>
+    <li>أسعار مستبعدة كشواذ (برّه نطاق الوسيط): {result.get('outliers_removed',0)}.</li>
     <li>مواقع اتحترم رفضها (robots.txt) أو مش متاحة:
       <ul>{skipped_rows or '<li>—</li>'}</ul></li>
     <li>روابط فشلت أو من غير سعر: <ul>{blocked_rows or '<li>—</li>'}</ul></li>
