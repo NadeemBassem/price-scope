@@ -1,0 +1,61 @@
+name: build-report
+on:
+  workflow_dispatch:
+    inputs:
+      domain:
+        description: "المجال / المنتج (مثال: باقات العمرة)"
+        required: true
+        default: "باقات العمرة"
+      keywords:
+        description: "كلمات مفتاحية مفصولة بفاصلة"
+        required: false
+        default: "عمرة,سياحة"
+      scope:
+        description: "النطاق: global أو country"
+        required: false
+        default: "country"
+      country:
+        description: "كود الدولة (eg, sa, ae...)"
+        required: false
+        default: "eg"
+      sources:
+        description: "مصادر إضافية (روابط مفصولة بفاصلة) — اختياري"
+        required: false
+        default: ""
+permissions:
+  contents: write
+  pages: write
+  id-token: write
+concurrency:
+  group: pages
+  cancel-in-progress: false
+jobs:
+  report:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install -r requirements.txt
+      - name: Run scraper + build report
+        run: |
+          python3 gha_run.py \
+            --domain "${{ inputs.domain }}" \
+            --keywords "${{ inputs.keywords }}" \
+            --scope "${{ inputs.scope }}" \
+            --country "${{ inputs.country }}" \
+            --sources "${{ inputs.sources }}"
+      - name: Commit the report
+        run: |
+          git config user.name "PriceScope Bot"
+          git config user.email "actions@users.noreply.github.com"
+          git add docs reports
+          git diff --staged --quiet || git commit -m "report: ${{ inputs.domain }} $(date -u +%Y-%m-%dT%H:%M) [skip ci]"
+          git push
+      - uses: actions/configure-pages@v5
+      - uses: actions/upload-pages-artifact@v3
+        with:
+          path: docs
+      - id: deployment
+        uses: actions/deploy-pages@v4
