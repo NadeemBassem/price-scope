@@ -139,6 +139,8 @@ def all_reports(limit=100):
                          "ORDER BY r.created_at DESC LIMIT ?", (limit,)).fetchall()
 
 # ---------- extended (manual) reports ---------------------------------------
+# The extended report is prepared by hand by the team and uploaded here; the
+# tool itself never generates it. This table only tracks the request and file.
 EXT_SCHEMA = """
 CREATE TABLE IF NOT EXISTS extended_requests(
   id INTEGER PRIMARY KEY AUTOINCREMENT,

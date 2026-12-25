@@ -53,9 +53,9 @@ PRICING_HTML = """
   <h2>الباقات</h2>
   <table>
     <tr><th></th><th>الأساسي (تلقائي)</th><th>الموسّع (يدوي)</th></tr>
-    <tr><td>الوقت</td><td>تقرير في دقيقة</td><td>أغنى وبياخد لحد ٢٤ ساعة</td></tr>
-    <tr><td>التغطية</td><td>المواقع اللي بتسمح بالسكرابينج</td>
-        <td>مواقع أكتر مش متاحة في التقرير الأساسي، ومصادر إضافية بيتجمع منها بنفس الطريقة</td></tr>
+    <tr><td>الوقت</td><td>تقرير في دقيقة</td><td>لحد ٢٤ ساعة</td></tr>
+    <tr><td>التغطية</td><td>تلقائي في دقيقة من المواقع اللي بتسمح</td>
+        <td>بيتجهّز يدويًا ومصادره أوسع</td></tr>
     <tr><td>السعر</td><td>ضمن الاشتراك الشهري</td><td>منفصل عن الاشتراك</td></tr>
   </table>
 </div>"""
@@ -143,7 +143,7 @@ class H(BaseHTTPRequestHandler):
             if p == "/logout":
                 return self._redirect("/login", "sid=; Path=/; Max-Age=0")
             if p == "/app":
-                return self.dashboard()
+                return self.dashboard(q)
             if p.startswith("/r/"):
                 return self.report_view(p.split("/")[2], p.endswith("/report"))
             if p.startswith("/api/r/"):
@@ -196,7 +196,7 @@ class H(BaseHTTPRequestHandler):
                                            kws, f.get("scope", "country"), f.get("country", "eg"),
                                            f.get("note", ""))
             store.log_usage(user["client_id"], f"ext:{rid}", "ext_request", 1)
-            return self._redirect("/app")
+            return self._redirect("/app?ext=1")
         if u.path == "/admin/ext/upload":
             tok = f.get("token", "")
             if not ADMIN_TOKEN or tok != ADMIN_TOKEN:
@@ -225,7 +225,8 @@ class H(BaseHTTPRequestHandler):
         return self._send(404, "not found")
 
     # --- views -------------------------------------------------------------
-    def dashboard(self):
+    def dashboard(self, q=None):
+        q = q or {}
         user = self._user()
         if not user:
             return self._redirect("/login")
@@ -233,6 +234,11 @@ class H(BaseHTTPRequestHandler):
         searches = store.searches_this_month(user["client_id"])
         quota = user["report_quota"]
         pct = min(100, int(100 * used / max(1, quota)))
+        ext_confirm = ""
+        if user and q.get("ext"):
+            ext_confirm = ("<div class='card' style='border-color:#0f766e'>"
+                           "<b>تم تسجيل طلبك.</b> التقرير الموسّع بيتجهّز يدويًا بواسطة فريقنا، "
+                           "وبيغطي مواقع ومصادر أكتر، وبياخد لحد ٢٤ ساعة.</div>")
         ext_rows = ""
         ext_list = store.list_ext_requests(user["client_id"])
         if ext_list:
@@ -280,9 +286,10 @@ class H(BaseHTTPRequestHandler):
   <div class="meter"><i style="width:{pct}%"></i></div>
 </div>
 {PRICING_HTML}
+{ext_confirm}
 <div class="card">
   <h2>اطلب تقرير موسّع</h2>
-  <p class="muted">التقرير الموسّع بيغطي مواقع أكتر مش متاحة في التقرير الأساسي، ومصادر إضافية بيتجمع منها بنفس الطريقة. بياخد لحد ٢٤ ساعة، وسعره منفصل عن الاشتراك.</p>
+  <p class="muted">التقرير الموسّع بيغطي مواقع ومصادر أكتر. بيتجهّز يدويًا بواسطة فريقنا ومش بيتولد من الأداة، وبياخد لحد ٢٤ ساعة. سعره منفصل عن الاشتراك.</p>
   <form method="post" action="/ext/request">
     <label>المجال / المنتج</label><input name="domain" required>
     <div class="row"><div><label>كلمات مفتاحية</label><input name="keywords"></div>
